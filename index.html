@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encuéntrame</title>
+<meta name="description" content="Escribe qué buscas y te marco en el mapa de Google los negocios que lo venden, dentro del radio que elijas.">
+<meta name="theme-color" content="#e5432b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta práctica de bolsillo, directa, sin adornos
+   IDEA: el mapa de Google de verdad, con un círculo de compás a tu alrededor: lo de adentro es tu radio
+   PICTURE: el mapa grande, el círculo del radio con su medida y lo de afuera atenuado
+   COLOUR and TYPE: blanco, tinta casi negra, rojo alfiler #e5432b, verde azulado #0a7b83 para "tú"; Archivo
+   LAYOUT: panel de 400px a la izquierda (búsqueda, radio, origen); en celular, mapa arriba y panel abajo */
+:root{--bg:#fff;--ink:#16181d;--mut:#5b616b;--line:#e6e2dc;--soft:#f5f3ef;--acc:#e5432b;--accs:#fdebe7;--acct:#b9301b;--you:#0a7b83;--yous:#e2f3f4;--shadow:0 6px 24px rgba(20,20,30,.16)}
+@media (prefers-color-scheme:dark){:root{--bg:#141619;--ink:#eef0f3;--mut:#a3a9b3;--line:#2b2f36;--soft:#1c1f24;--acc:#ff5d42;--accs:#3a1c16;--acct:#ff8a75;--you:#3cc6cf;--yous:#12302f;--shadow:0 6px 24px rgba(0,0,0,.55)}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+.app{height:100vh;height:100dvh;display:grid;grid-template-columns:400px minmax(0,1fr)}
+.panel{overflow-y:auto;border-right:1px solid var(--line);padding:22px 20px 26px;display:flex;flex-direction:column;gap:18px;background:var(--bg)}
+.mapwrap{position:relative;background:var(--soft);overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1;background:transparent}
+.head{display:flex;gap:12px;align-items:center}
+.logo{width:46px;height:46px;flex:none}
+.logo .c{fill:var(--accs);stroke:var(--acc);stroke-width:2;stroke-dasharray:5 4}
+.logo .p{fill:var(--acc)}
+h1{font-size:30px;line-height:1.05;margin:0;font-weight:800;letter-spacing:-.015em;text-wrap:balance}
+.head p{margin:4px 0 0;color:var(--mut);font-size:14px;line-height:1.35}
+h2{font-size:15px;margin:0;font-weight:700}
+.search{display:flex;gap:8px}
+.search input{flex:1;font:inherit;font-size:16px;height:50px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink)}
+.search input::placeholder{color:var(--mut)}
+.search input:focus{outline:none;border-color:var(--acc);background:var(--bg)}
+.search.small input{height:44px}
+.btn{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn svg{width:18px;height:18px;flex:none}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;padding:0 20px;min-height:50px}
+.btn.primary:hover{filter:brightness(.94)}
+.btn.full{width:100%;white-space:normal;text-align:center;padding:8px 14px}
+:focus-visible{outline:3px solid var(--you);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:14px;min-height:40px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;white-space:nowrap}
+.chip:hover{border-color:var(--ink)}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.block{display:flex;flex-direction:column;gap:10px;padding-top:16px;border-top:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center}.between{justify-content:space-between}.wrap{flex-wrap:wrap}
+.row .btn{flex:1}
+output{font-size:30px;line-height:1;font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px;margin:0}
+.loc,.hint{margin:0;font-size:14px;color:var(--mut);line-height:1.4}
+.loc b{color:var(--ink);font-weight:600}
+.warn{color:var(--acct)}
+.sugg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.sg{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:14px;cursor:pointer;line-height:1.35}
+.sg:hover{background:var(--accs)}.sg:focus-visible{outline:3px solid var(--you)}
+.status{margin:0;font-size:15px;color:var(--ink);line-height:1.45}
+.status b{font-weight:700}
+.status .sub{display:block;margin-top:6px;font-size:14px;color:var(--mut)}
+.note{font-size:13px;color:var(--mut);margin:auto 0 0;line-height:1.45}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none!important}
+/* círculo del radio: lo de adentro se ve normal, lo de afuera queda atenuado */
+.spot{position:absolute;left:50%;top:50%;z-index:2;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%);border:2.5px dashed var(--acc);box-shadow:0 0 0 120vmax rgba(22,24,29,.22);transition:width .3s ease,height .3s ease,opacity .3s ease}
+.spot.off{opacity:0}
+.spot.pending{opacity:.45}
+.spot .lab{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);background:var(--acc);color:#fff;font:800 13px/1 Archivo,system-ui,sans-serif;padding:6px 10px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3);font-variant-numeric:tabular-nums}
+.you{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%)}
+.you .dot{position:absolute;inset:2px;border-radius:50%;background:#0a7b83;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.4)}
+.you .pulse{position:absolute;inset:-9px;border-radius:50%;background:#0a7b83;animation:pu 2.2s ease-out infinite}
+@keyframes pu{0%{transform:scale(.4);opacity:.45}100%{transform:scale(1.35);opacity:0}}
+/* ilustración que queda detrás del mapa mientras carga */
+.ph{position:absolute;inset:0;display:grid;z-index:0;background:var(--soft)}
+.ph svg{position:absolute;inset:0;width:100%;height:100%}
+.ph .road{stroke:var(--bg);stroke-width:16;fill:none;stroke-linecap:round}
+.ph .lane{stroke:var(--line);stroke-width:1.5;fill:none;stroke-dasharray:6 8}
+.ph .ring{fill:var(--acc);fill-opacity:.07;stroke:var(--acc);stroke-width:2.5;stroke-dasharray:9 7}
+.ph .pinp{fill:var(--acc);stroke:#fff;stroke-width:2}
+.ph .youh{fill:var(--you);opacity:.2}.ph .youd{fill:var(--you);stroke:#fff;stroke-width:3}
+.phmsg{position:relative;align-self:end;justify-self:center;margin:0 16px 28px;padding:12px 16px;border-radius:12px;background:var(--bg);box-shadow:var(--shadow);font-size:15px;font-weight:600;text-align:center;max-width:420px}
+.mapbtns{position:absolute;top:12px;right:12px;z-index:5;display:flex;flex-direction:column;gap:8px}
+.fab{width:44px;height:44px;border-radius:12px;border:0;background:var(--bg);color:var(--ink);box-shadow:var(--shadow);display:grid;place-items:center;cursor:pointer}
+.fab svg{width:20px;height:20px}
+.toast{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);z-index:6;background:var(--ink);color:var(--bg);padding:11px 14px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:var(--shadow);width:max-content;max-width:calc(100% - 32px);text-align:center}
+.blocked{position:absolute;inset:0;z-index:7;display:grid;place-items:center;padding:20px;background:var(--soft)}
+.blocked div{max-width:430px;padding:22px;border-radius:16px;background:var(--bg);box-shadow:var(--shadow);text-align:center}
+.blocked h3{margin:0 0 8px;font-size:19px;line-height:1.25}
+.blocked p{margin:0 0 14px;color:var(--mut);font-size:15px}
+.blocked .btn{margin-top:4px}
+.only-m{display:none}
+@media (max-width:899px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:44vh minmax(0,1fr);grid-template-rows:44dvh minmax(0,1fr)}
+  .app.big{grid-template-rows:72vh minmax(0,1fr);grid-template-rows:72dvh minmax(0,1fr)}
+  .mapwrap{order:-1;border-bottom:1px solid var(--line)}
+  .panel{border-right:0;padding:16px 16px 24px;gap:14px}
+  .only-m{display:grid}
+  h1{font-size:23px}.head p{display:none}.logo{width:36px;height:36px}
+  output{font-size:24px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<noscript><p style="padding:24px;font:16px/1.5 system-ui">Esta vista no ejecuta JavaScript o lo tiene bloqueado, y Encuéntrame lo necesita. Abre el archivo <b>encuentrame.html</b> en Chrome (doble clic sobre él) y funciona.</p></noscript>
+<div class="app" id="app">
+  <aside class="panel">
+    <header class="head">
+      <svg class="logo" viewBox="0 0 46 46" aria-hidden="true"><circle class="c" cx="23" cy="23" r="21"/><path class="p" d="M23 10.5c-5.2 0-9.3 4-9.3 9.1 0 6.6 9.3 15.9 9.3 15.9s9.3-9.3 9.3-15.9c0-5.1-4.1-9.1-9.3-9.1z"/><circle cx="23" cy="19.8" r="3.5" fill="#fff"/></svg>
+      <div><h1>Encuéntrame</h1><p>Escribe qué buscas y te marco en el mapa los negocios que lo venden dentro del radio que elijas.</p></div>
+    </header>
+
+    <form id="f" class="search" autocomplete="off" role="search">
+      <label for="q" class="sr">¿Qué buscas?</label>
+      <input id="q" type="search" placeholder="Ej. proteína whey, tenis, ferretería" enterkeyhint="search">
+      <button type="submit" class="btn primary">Buscar</button>
+    </form>
+    <div class="chips" id="quick" aria-label="Búsquedas rápidas"></div>
+
+    <section class="block" aria-labelledby="rH">
+      <div class="row between"><h2 id="rH">Radio de búsqueda</h2><output id="rOut" for="r">3 km</output></div>
+      <label for="r" class="sr">Radio en kilómetros</label>
+      <input type="range" id="r" min="0.5" max="25" step="0.5" value="3">
+      <div class="chips" id="rPresets"></div>
+      <p class="hint">El círculo del mapa es tu radio. Lo que queda fuera se ve atenuado: está más lejos de lo que pediste.</p>
+    </section>
+
+    <section class="block" aria-labelledby="lH">
+      <h2 id="lH">Desde dónde</h2>
+      <p id="locTxt" class="loc">Mostrando el centro de <b>Ciudad Victoria</b>.</p>
+      <div class="row wrap">
+        <button type="button" id="gps" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Mi ubicación</button>
+      </div>
+      <form id="addrF" class="search small" autocomplete="off">
+        <label for="addr" class="sr">Dirección o colonia</label>
+        <input id="addr" type="search" placeholder="O escribe una dirección o colonia">
+        <button type="submit" class="btn">Ir</button>
+      </form>
+      <ul id="addrList" class="sugg"></ul>
+    </section>
+
+    <section class="block" aria-label="Resultado">
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <a id="gmaps" class="btn full" target="_blank" rel="noopener">Abrir esta búsqueda en Google Maps</a>
+    </section>
+
+    <p class="note">Mapa y negocios: Google Maps. Los horarios los reportan los propios negocios; si buscas algo muy específico, llama antes de ir. ¿No ves el mapa? Abre este archivo en Chrome o usa el botón de arriba.</p>
+  </aside>
+
+  <main class="mapwrap" id="wrap">
+    <div class="ph" id="ph" aria-hidden="true">
+      <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
+        <path class="road" d="M-30 70 L430 30M-30 205 L430 245M95 -30 L135 330M275 -30 L240 330M-30 290 L230 -30"/>
+        <path class="lane" d="M-30 70 L430 30M-30 205 L430 245M95 -30 L135 330M275 -30 L240 330"/>
+        <circle class="ring" cx="200" cy="150" r="96"/>
+        <g class="pinp"><path transform="translate(150 118)" d="M0-24c-6.6 0-11.5 4.9-11.5 11 0 8.4 11.5 19 11.5 19s11.5-10.6 11.5-19c0-6.1-4.9-11-11.5-11z"/><path transform="translate(262 128)" d="M0-24c-6.6 0-11.5 4.9-11.5 11 0 8.4 11.5 19 11.5 19s11.5-10.6 11.5-19c0-6.1-4.9-11-11.5-11z"/><path transform="translate(222 212)" d="M0-24c-6.6 0-11.5 4.9-11.5 11 0 8.4 11.5 19 11.5 19s11.5-10.6 11.5-19c0-6.1-4.9-11-11.5-11z"/></g>
+        <circle class="youh" cx="200" cy="150" r="17"/><circle class="youd" cx="200" cy="150" r="7"/>
+      </svg>
+      <p class="phmsg">Cargando el mapa de Google…</p>
+    </div>
+    <iframe id="map" title="Mapa de Google Maps con los negocios encontrados" allow="geolocation" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+    <div class="spot" id="spot" aria-hidden="true" hidden><span class="lab" id="lab">3 km</span><span class="you"><i class="pulse"></i><i class="dot"></i></span></div>
+    <div class="mapbtns">
+      <button type="button" class="fab" id="recenter" title="Volver a mi zona y mostrar el radio" aria-label="Volver a mi zona y mostrar el radio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg></button>
+      <button type="button" class="fab only-m" id="grow" title="Agrandar mapa" aria-label="Agrandar mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg></button>
+    </div>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <div id="blocked" class="blocked" hidden>
+      <div>
+        <h3>Esta vista no deja mostrar el mapa de Google</h3>
+        <p>Las vistas previas bloquean los mapas de otros sitios. Abre el archivo <b>encuentrame.html</b> en Chrome (doble clic sobre él, o clic derecho → Abrir con → Chrome) y el mapa aparece.</p>
+        <a id="gmaps2" class="btn primary" target="_blank" rel="noopener">Abrir en Google Maps</a>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const wrap = $('#wrap'), frame = $('#map'), spot = $('#spot'), lab = $('#lab'), toastEl = $('#toast'), blockedEl = $('#blocked');
+const qIn = $('#q'), rIn = $('#r'), rOut = $('#rOut'), locTxt = $('#locTxt'), statusEl = $('#status');
+const gmapsA = $('#gmaps'), gmapsB = $('#gmaps2'), addrIn = $('#addr'), addrList = $('#addrList'), appEl = $('#app');
+
+const KEY = 'encuentrame3';
+const DEFAULT = {lat: 23.7369, lng: -99.1411, label: 'Ciudad Victoria, Tamaulipas'};
+const QUICK = ['Suplementos', 'Farmacia', 'Ferretería', 'Ropa deportiva', 'Tacos', 'Papelería', 'Celulares', 'Mascotas'];
+const PRESETS = [1, 2, 5, 10, 20];
+const MPP0 = 156543.03392;               // metros por píxel en zoom 0 (ecuador), mapa web estándar de 256 px
+const REF_H = 768;                       // alto de referencia del mapa incrustado de Google (ver spanM)
+
+/* estado: dónde estoy, qué busco y qué radio */
+const st = {q: '', r: 3, lat: DEFAULT.lat, lng: DEFAULT.lng, label: DEFAULT.label, mode: 'default', coords: true};
+let curZ = 14, lastH = 0, lastSrc = '', moved = false, hinted = false, loaded = false, loadT = 0, toastT = 0, rT = 0, sT = 0, sCtl = null;
+
+try {
+  const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (s && typeof s === 'object') {
+    if (typeof s.q === 'string') st.q = s.q.slice(0, 100);
+    if (Number.isFinite(s.r) && s.r >= 0.5 && s.r <= 25) st.r = s.r;
+    if (s.mode === 'addr' && Number.isFinite(s.lat) && Number.isFinite(s.lng) && typeof s.label === 'string') {
+      st.lat = s.lat; st.lng = s.lng; st.label = s.label.slice(0, 160); st.mode = 'addr'; st.coords = s.coords !== false;
+    }
+  }
+} catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({q: st.q, r: st.r, mode: st.mode, lat: st.lat, lng: st.lng, label: st.label, coords: st.coords})); } catch (e) {} };
+
+/* ---------- utilidades ---------- */
+const bold = t => { const b = document.createElement('b'); b.textContent = t; return b; };
+const encQ = s => encodeURIComponent(s).replace(/%20/g, '+');
+const fmtR = r => r < 1 ? Math.round(r * 1000) + ' m' : (Number.isInteger(r) ? r : String(r).replace('.', ',')) + ' km';
+const mpp = (z, lat) => MPP0 * Math.cos(lat * Math.PI / 180) / Math.pow(2, z);
+const box = () => { const b = wrap.getBoundingClientRect(); return {w: b.width, h: b.height}; };
+/* El mapa incrustado de Google ajusta su escala al ALTO del marco: de arriba abajo siempre muestra
+   REF_H píxeles de un mapa normal en ese zoom, sin importar el tamaño del marco. Lo medí con alfileres
+   en coordenadas exactas, en marcos de 390x371, 390x600, 480x480 y 600x270, en Ciudad Victoria y en
+   Tijuana. Por eso los metros que se ven de arriba abajo son REF_H * mpp(z). */
+const spanM = (z, lat) => REF_H * mpp(z, lat);
+/* zoom entero más grande en el que el círculo del radio todavía cabe completo en el mapa */
+function zoomFor(rKm, lat, w, h) {
+  const fit = 0.92 * Math.min(1, w / h);                      // en un marco vertical, el límite es el ancho
+  const z = Math.floor(Math.log2(REF_H * MPP0 * Math.cos(lat * Math.PI / 180) * fit / (2 * rKm * 1000)));
+  return Math.max(3, Math.min(19, z));
+}
+/* diámetro del círculo en píxeles del marco */
+const ringPx = (rKm, z, lat, h) => 2 * rKm * 1000 * h / spanM(z, lat);
+function toast(msg, ms) {
+  toastEl.textContent = msg; toastEl.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, ms || 7000);
+}
+
+/* ---------- el mapa de Google incrustado (no pide clave) ---------- */
+function embedURL(z) {
+  const p = [];
+  if (st.coords) {
+    if (st.q) p.push('q=' + encQ(st.q));
+    p.push('ll=' + st.lat.toFixed(6) + ',' + st.lng.toFixed(6), 'z=' + z);
+  } else {
+    p.push('q=' + encQ(st.q ? st.q + ' cerca de ' + st.label : st.label), 'z=' + z);
+  }
+  p.push('hl=es', 'gl=mx', 'output=embed');
+  return 'https://www.google.com/maps?' + p.join('&');
+}
+function gmapsURL() {
+  const z = curZ || 14;
+  if (!st.coords) return 'https://www.google.com/maps/search/' + encodeURIComponent(st.q ? st.q + ' cerca de ' + st.label : st.label) + '?hl=es';
+  const at = st.lat.toFixed(6) + ',' + st.lng.toFixed(6) + ',' + z + 'z';
+  return st.q ? 'https://www.google.com/maps/search/' + encodeURIComponent(st.q) + '/@' + at + '?hl=es' : 'https://www.google.com/maps/@' + at + '?hl=es';
+}
+function draw() {
+  if (!st.coords) { spot.hidden = true; return; }
+  const d = ringPx(st.r, curZ, st.lat, box().h);
+  spot.style.width = spot.style.height = d.toFixed(1) + 'px';
+  lab.textContent = fmtR(st.r);
+  spot.hidden = false;
+}
+function armLoad() {
+  clearTimeout(loadT);
+  loadT = setTimeout(() => { if (!loaded) toast('El mapa tarda en cargar. Si no aparece, usa «Abrir esta búsqueda en Google Maps».', 9000); }, 9000);
+}
+frame.addEventListener('load', () => { loaded = true; clearTimeout(loadT); });
+
+/* force = recarga el mapa aunque la dirección sea la misma (nueva búsqueda, volver a centrar) */
+function apply(force) {
+  const {w, h} = box();
+  if (w < 20 || h < 20) return;
+  lastH = h;
+  curZ = zoomFor(st.r, st.lat, w, h);
+  const src = embedURL(curZ);
+  if (force || moved || src !== lastSrc) {
+    lastSrc = src; moved = false; loaded = false;
+    try { frame.blur(); } catch (e) {}
+    frame.src = src;
+    armLoad();
+  }
+  spot.classList.remove('pending', 'off');
+  draw(); renderStatus(); gmapsA.href = gmapsB.href = gmapsURL(); save();
+}
+
+function renderStatus() {
+  statusEl.replaceChildren();
+  if (!st.q) {
+    statusEl.append('Escribe qué quieres comprar y te marco en el mapa los negocios que lo venden.');
+  } else {
+    statusEl.append('Mostrando ', bold(st.q), ' a ', bold(fmtR(st.r)), ' a la redonda de ', bold(st.mode === 'gps' ? 'tu ubicación' : st.label), '.');
+  }
+  const s = document.createElement('span'); s.className = 'sub';
+  s.textContent = 'Toca un alfiler para ver teléfono, horario y cómo llegar.' + (st.q ? ' Si ves pocos alfileres, acerca el mapa (Google muestra más al acercar) o prueba otro nombre.' : '') + (st.coords ? '' : ' Esta dirección la ubica Google por su cuenta, por eso no hay círculo.');
+  statusEl.append(s);
+}
+function renderLoc(extra) {
+  locTxt.replaceChildren();
+  if (st.mode === 'gps') locTxt.append('Buscando desde ', bold('tu ubicación'), '.');
+  else if (st.mode === 'addr') locTxt.append('Buscando desde ', bold(st.label), '.');
+  else locTxt.append('Mostrando el centro de ', bold('Ciudad Victoria'), '. Toca «Mi ubicación» o escribe tu dirección.');
+  if (extra) { const s = document.createElement('span'); s.className = 'warn'; s.textContent = ' ' + extra; locTxt.append(s); }
+}
+
+/* ---------- radio ---------- */
+const presets = $('#rPresets');
+PRESETS.forEach(v => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.v = v; b.textContent = v + ' km';
+  b.addEventListener('click', () => setRadius(v, true)); presets.append(b);
+});
+const markPresets = () => presets.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', +b.dataset.v === st.r));
+function setRadius(v, now) {
+  st.r = v; rIn.value = v; rOut.textContent = fmtR(v); markPresets();
+  const {w, h} = box();
+  clearTimeout(rT);
+  if (zoomFor(v, st.lat, w, h) === curZ && !moved) { draw(); renderStatus(); gmapsA.href = gmapsB.href = gmapsURL(); save(); }   // mismo zoom: solo crece el círculo
+  else { spot.classList.add('pending'); rT = setTimeout(() => apply(false), now ? 0 : 450); }                                         // otro zoom: recarga el mapa
+}
+rIn.addEventListener('input', () => setRadius(+rIn.value, false));
+
+/* ---------- búsqueda ---------- */
+const quick = $('#quick');
+QUICK.forEach(t => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = t;
+  b.addEventListener('click', () => { qIn.value = t; search(); }); quick.append(b);
+});
+function search() { st.q = qIn.value.trim().slice(0, 100); clearTimeout(rT); apply(true); }
+$('#f').addEventListener('submit', e => { e.preventDefault(); search(); });
+
+/* ---------- ubicación ---------- */
+function locate(auto) {
+  if (!('geolocation' in navigator)) { renderLoc('Este navegador no da la ubicación; escribe tu dirección.'); return; }
+  locTxt.textContent = 'Buscando tu ubicación…';
+  navigator.geolocation.getCurrentPosition(p => {
+    st.lat = p.coords.latitude; st.lng = p.coords.longitude; st.label = 'Tu ubicación'; st.mode = 'gps'; st.coords = true;
+    addrIn.value = ''; addrList.replaceChildren(); renderLoc(); apply(true);
+  }, err => {
+    if (auto && st.mode === 'default') renderLoc();
+    else renderLoc(err && err.code === 1 ? 'No diste permiso de ubicación; escribe tu dirección.' : 'No pude ubicarte; escribe tu dirección.');
+  }, {enableHighAccuracy: true, timeout: 12000, maximumAge: 60000});
+}
+$('#gps').addEventListener('click', () => locate(false));
+
+/* distancia aproximada (km) desde el centro actual hasta un punto */
+function kmTo(o) {
+  const k = Math.PI / 180, dLat = (o.lat - st.lat) * k, dLng = (o.lng - st.lng) * k;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(st.lat * k) * Math.cos(o.lat * k) * Math.sin(dLng / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+/* direcciones: busca coordenadas con Photon (OpenStreetMap, gratis); si falla, Google la ubica solo */
+async function geocode(text) {
+  if (sCtl) sCtl.abort();
+  const ctl = sCtl = new AbortController(), timer = setTimeout(() => ctl.abort(), 7000);
+  try {
+    const r = await fetch('https://photon.komoot.io/api/?limit=10&lat=' + st.lat.toFixed(4) + '&lon=' + st.lng.toFixed(4) + '&q=' + encodeURIComponent(text), {signal: ctl.signal});
+    if (!r.ok) throw new Error('http ' + r.status);
+    const j = await r.json(), out = [], seen = new Set();
+    for (const f of j.features || []) {
+      const p = f.properties || {}, c = f.geometry && f.geometry.coordinates;
+      if (!c || c.length < 2 || (p.countrycode && p.countrycode !== 'MX')) continue;
+      const street = [p.street, p.housenumber].filter(Boolean).join(' ');
+      const parts = []; [p.name, street, p.district, p.city || p.county, p.state].forEach(x => { if (x && !parts.includes(x)) parts.push(x); });
+      const label = parts.join(', ');
+      if (label && !seen.has(label)) { seen.add(label); out.push({label, lat: +c[1], lng: +c[0]}); }
+    }
+    out.sort((a, b) => kmTo(a) - kmTo(b));        // primero lo más cercano a donde estás buscando
+    return out.slice(0, 6);
+  } finally { clearTimeout(timer); }
+}
+function pickAddr(o) {
+  st.lat = o.lat; st.lng = o.lng; st.label = o.label; st.mode = 'addr'; st.coords = true;
+  addrIn.value = o.label; addrList.replaceChildren(); renderLoc(); apply(true);
+}
+function showSugg(list) {
+  addrList.replaceChildren();
+  list.forEach(o => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.className = 'sg'; b.textContent = o.label; b.addEventListener('click', () => pickAddr(o));
+    li.append(b); addrList.append(li);
+  });
+}
+addrIn.addEventListener('input', () => {
+  clearTimeout(sT);
+  const t = addrIn.value.trim();
+  if (t.length < 3) { addrList.replaceChildren(); return; }
+  sT = setTimeout(async () => { try { showSugg(await geocode(t)); } catch (e) { addrList.replaceChildren(); } }, 350);
+});
+$('#addrF').addEventListener('submit', async e => {
+  e.preventDefault(); clearTimeout(sT);
+  const t = addrIn.value.trim(); if (!t) return;
+  locTxt.textContent = 'Buscando esa dirección…';
+  try { const list = await geocode(t); if (list.length) { pickAddr(list[0]); return; } } catch (err) {}
+  st.label = t.slice(0, 160); st.mode = 'addr'; st.coords = false; addrList.replaceChildren(); renderLoc(); apply(true);
+});
+
+/* ---------- el círculo solo es válido mientras el mapa no se mueva ---------- */
+function checkFocus() {
+  if (!moved && document.activeElement === frame) {
+    moved = true; spot.classList.add('off');
+    if (!hinted) { hinted = true; toast('Moviste el mapa, así que quité el círculo. Toca el botón de arriba a la derecha para volver a tu zona.', 6000); }
+  }
+}
+window.addEventListener('blur', () => setTimeout(checkFocus, 0));
+setInterval(checkFocus, 700);
+$('#recenter').addEventListener('click', () => apply(true));
+$('#grow').addEventListener('click', () => { appEl.classList.toggle('big'); });
+let roT = 0;
+/* si cambia el alto del mapa (girar el celular, agrandarlo) se recarga: la escala del mapa de Google depende de ese alto */
+new ResizeObserver(() => { clearTimeout(roT); roT = setTimeout(() => { if (!moved) apply(Math.abs(box().h - lastH) > 2); }, 200); }).observe(wrap);
+
+/* ---------- si la vista bloquea mapas de otros sitios (vista previa), lo decimos claro ---------- */
+document.addEventListener('securitypolicyviolation', e => {
+  if (/^(frame|child)-src/.test(e.effectiveDirective || '') || /google\.com\/maps/.test(e.blockedURI || '')) blockedEl.hidden = false;
+});
+
+/* ---------- arranque ---------- */
+qIn.value = st.q; rIn.value = st.r; rOut.textContent = fmtR(st.r); markPresets(); renderLoc();
+requestAnimationFrame(() => { apply(true); if (st.mode !== 'addr') locate(true); });
+})();
+</script>
+</body>
+</html>
